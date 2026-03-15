@@ -711,7 +711,12 @@ var Breadcrumb = /** @class */ (function (_super) {
         this.delegateClickHanlder = this.documentClickHandler.bind(this);
         EventHandler.add(document, 'click', this.delegateClickHanlder, this);
         EventHandler.add(this.element, 'click', this.clickHandler, this);
-        window.addEventListener('resize', this.resize.bind(this));
+        // Bind the resize handler once and keep a reference so it can be
+        // removed later. Calling `bind` inline when adding and removing
+        // listeners creates different function objects and prevents
+        // successful removal, causing a memory leak.
+        this.resizeHandler = this.resize.bind(this);
+        window.addEventListener('resize', this.resizeHandler);
     };
     Breadcrumb.prototype.popupWireEvents = function () {
         EventHandler.add(this.popupObj.element, 'click', this.clickHandler, this);
@@ -720,11 +725,19 @@ var Breadcrumb = /** @class */ (function (_super) {
     Breadcrumb.prototype.unWireEvents = function () {
         EventHandler.remove(document, 'click', this.delegateClickHanlder);
         EventHandler.remove(this.element, 'click', this.clickHandler);
-        window.removeEventListener('resize', this.resize.bind(this));
+        // Remove the stored resize handler reference. Avoid using `bind`
+        // here again because that would create a new function and fail
+        // to remove the original listener.
+        if (this.resizeHandler) {
+            window.removeEventListener('resize', this.resizeHandler);
+            this.resizeHandler = null;
+        }
         if (this.popupObj) {
             EventHandler.remove(this.popupObj.element, 'click', this.clickHandler);
             EventHandler.remove(this.popupObj.element, 'keydown', this.popupKeyDownHandler);
         }
+        // Clear delegate reference to avoid retained closures
+        this.delegateClickHanlder = null;
     };
     /**
      * Get the properties to be maintained in the persisted state.
